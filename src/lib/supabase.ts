@@ -1,4 +1,3 @@
-import { createClient } from '@supabase/supabase-js'
 import { createBrowserClient } from '@supabase/ssr'
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
@@ -11,12 +10,12 @@ export const supabase = createBrowserClient(supabaseUrl, supabaseAnonKey)
 export type Database = {
   public: {
     Tables: {
-      checkins: {
+      check_ins: {
         Row: {
           id: string
           user_id: string
           group_id: string | null
-          type: 'am' | 'pm'
+          check_in_type: 'am' | 'pm'
           mental_rating: number
           mental_note: string | null
           emotional_rating: number
@@ -31,7 +30,7 @@ export type Database = {
           is_private: boolean
           reaction_count: number
           comment_count: number
-          checkin_date: string
+          status: string | null
           created_at: string
           updated_at: string
         }
@@ -39,7 +38,7 @@ export type Database = {
           id?: string
           user_id: string
           group_id?: string | null
-          type: 'am' | 'pm'
+          check_in_type: 'am' | 'pm'
           mental_rating: number
           mental_note?: string | null
           emotional_rating: number
@@ -54,7 +53,7 @@ export type Database = {
           is_private?: boolean
           reaction_count?: number
           comment_count?: number
-          checkin_date?: string
+          status?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -62,7 +61,7 @@ export type Database = {
           id?: string
           user_id?: string
           group_id?: string | null
-          type?: 'am' | 'pm'
+          check_in_type?: 'am' | 'pm'
           mental_rating?: number
           mental_note?: string | null
           emotional_rating?: number
@@ -77,7 +76,7 @@ export type Database = {
           is_private?: boolean
           reaction_count?: number
           comment_count?: number
-          checkin_date?: string
+          status?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -99,6 +98,8 @@ export type Database = {
           login_streak: number
           last_login: string | null
           is_online: boolean
+          onboarding_completed: boolean
+          facility_id: string | null
           created_at: string
           updated_at: string
         }
@@ -118,6 +119,8 @@ export type Database = {
           login_streak?: number
           last_login?: string | null
           is_online?: boolean
+          onboarding_completed?: boolean
+          facility_id?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -137,6 +140,8 @@ export type Database = {
           login_streak?: number
           last_login?: string | null
           is_online?: boolean
+          onboarding_completed?: boolean
+          facility_id?: string | null
           created_at?: string
           updated_at?: string
         }

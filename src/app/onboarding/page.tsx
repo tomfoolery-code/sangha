@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/contexts/AuthContext'
-import { supabase } from '@/lib/supabase'
+import { apiClient } from '@/lib/api-client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -72,87 +72,19 @@ export default function OnboardingPage() {
     setError('')
 
     try {
-      // Create user profile
-      const { error: profileError } = await supabase
-        .from('user_profiles')
-        .insert({
-          id: user.id,
-          email: user.email!,
-          first_name: data.firstName || null,
-          last_name: data.lastName || null,
-          sobriety_date: data.sobrietyDate || null,
-          treatment_start_date: data.treatmentStartDate || null,
-          treatment_end_date: data.treatmentEndDate || null,
-          emergency_contact_name: data.emergencyContactName || null,
-          emergency_contact_phone: data.emergencyContactPhone || null,
-          phone_number: data.phoneNumber || null,
-          onboarding_completed: true,
-          last_login: new Date().toISOString(),
-          is_online: true,
-        })
+      const response = await apiClient.completeOnboarding({
+        firstName: data.firstName,
+        lastName: data.lastName,
+        sobrietyDate: data.sobrietyDate,
+        treatmentStartDate: data.treatmentStartDate,
+        treatmentEndDate: data.treatmentEndDate,
+        emergencyContactName: data.emergencyContactName,
+        emergencyContactPhone: data.emergencyContactPhone,
+        phoneNumber: data.phoneNumber,
+      })
 
-      if (profileError) {
-        throw profileError
-      }
-
-      // Get "The Matterdaddy Tribe" group ID
-      const { data: group, error: groupError } = await supabase
-        .from('groups')
-        .select('id')
-        .eq('name', 'The Matterdaddy Tribe')
-        .single()
-
-      if (groupError) {
-        throw groupError
-      }
-
-      // Join the user to the group
-      const { error: joinError } = await supabase
-        .from('user_groups')
-        .insert({
-          user_id: user.id,
-          group_id: group.id,
-          is_active: true,
-        })
-
-      if (joinError) {
-        throw joinError
-      }
-
-      // Initialize sobriety streak if sobriety date is provided
-      if (data.sobrietyDate) {
-        const sobrietyDate = new Date(data.sobrietyDate)
-        const daysSober = Math.max(0, Math.floor((Date.now() - sobrietyDate.getTime()) / (1000 * 60 * 60 * 24)))
-
-        const { error: streakError } = await supabase
-          .from('streaks')
-          .insert({
-            user_id: user.id,
-            type: 'sobriety',
-            current_count: daysSober,
-            best_count: daysSober,
-            last_activity_date: new Date().toISOString().split('T')[0],
-            start_date: data.sobrietyDate,
-          })
-
-        if (streakError) {
-          console.warn('Failed to create sobriety streak:', streakError)
-        }
-      }
-
-      // Initialize login streak
-      const { error: loginStreakError } = await supabase
-        .from('streaks')
-        .insert({
-          user_id: user.id,
-          type: 'login',
-          current_count: 1,
-          best_count: 1,
-          last_activity_date: new Date().toISOString().split('T')[0],
-        })
-
-      if (loginStreakError) {
-        console.warn('Failed to create login streak:', loginStreakError)
+      if (!response.success) {
+        throw new Error(response.error || 'Failed to complete onboarding')
       }
 
       // Redirect to dashboard

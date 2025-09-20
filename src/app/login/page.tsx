@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
+import { apiClient } from '@/lib/api-client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -35,13 +36,9 @@ export default function LoginPage() {
         setError(error.message)
       } else if (data.user) {
         // Check if user has completed onboarding
-        const { data: profile } = await supabase
-          .from('user_profiles')
-          .select('onboarding_completed')
-          .eq('id', data.user.id)
-          .single()
+        const profileResponse = await apiClient.getProfile()
 
-        if (profile?.onboarding_completed) {
+        if (profileResponse.success && profileResponse.data?.onboarding_completed) {
           router.push('/dashboard')
         } else {
           router.push('/onboarding')

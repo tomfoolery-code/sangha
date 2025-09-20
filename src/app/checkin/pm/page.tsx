@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/contexts/AuthContext'
-import { supabase } from '@/lib/supabase'
+import { useCheckins } from '@/hooks/useCheckins'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -31,6 +31,7 @@ interface CheckinData {
 
 export default function PMCheckinPage() {
   const { user, loading: authLoading } = useAuth()
+  const { createCheckin, deleteDraft } = useCheckins()
   const router = useRouter()
   const [loading, setLoading] = useState(false)
   const [autoSaving, setAutoSaving] = useState(false)
@@ -66,14 +67,6 @@ export default function PMCheckinPage() {
     }
   }, [user, authLoading, router])
 
-  if (authLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin" />
-      </div>
-    )
-  }
-
   // Load existing draft on component mount
   useEffect(() => {
     const loadExistingDraft = async () => {
@@ -83,13 +76,17 @@ export default function PMCheckinPage() {
         const today = new Date().toISOString().split('T')[0]
 
         // Check if already completed
-        const { data: existingCheckin } = await supabase
+        const startOfDay = new Date(today + 'T00:00:00.000Z').toISOString()
+        const endOfDay = new Date(today + 'T23:59:59.999Z').toISOString()
+
+        const { data: todaysCheckins } = await supabase
           .from('checkins')
-          .select('id')
+          .select('*')
           .eq('user_id', user.id)
-          .eq('type', 'pm')
-          .eq('checkin_date', today)
-          .single()
+          .gte('created_at', startOfDay)
+          .lt('created_at', endOfDay)
+
+        const existingCheckin = (todaysCheckins || []).find((c: any) => (c.check_in_type ?? c.checkin_type ?? c.type) === 'pm')
 
         if (existingCheckin) {
           toast.info('You have already completed your evening check-in for today! 🌙')
@@ -98,13 +95,13 @@ export default function PMCheckinPage() {
         }
 
         // Check for existing draft
-        const { data: existingDraft } = await supabase
+        const { data: existingDrafts } = await supabase
           .from('check_in_drafts')
           .select('*')
           .eq('user_id', user.id)
-          .eq('check_in_type', 'pm')
           .eq('draft_date', today)
-          .single()
+
+        const existingDraft = (existingDrafts || []).find((d: any) => (d.check_in_type ?? d.checkin_type ?? d.type) === 'pm')
 
         if (existingDraft) {
           // Load draft data
@@ -136,7 +133,15 @@ export default function PMCheckinPage() {
     if (user) {
       loadExistingDraft()
     }
-  }, [user, router])
+  }, [user])
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    )
+  }
 
   if (!user) {
     return null
@@ -231,69 +236,31 @@ export default function PMCheckinPage() {
 
     try {
       setLoading(true)
-      const today = new Date().toISOString().split('T')[0]
 
-      // First check if a check-in already exists for today
-      const { data: existingCheckin, error: checkError } = await supabase
-        .from('checkins')
-        .select('id, created_at')
-        .eq('user_id', user.id)
-        .eq('type', 'pm')
-        .eq('checkin_date', today)
-        .single()
+      const result = await createCheckin({
+        check_in_type: 'pm',
+        mental_rating: checkinData.mental_rating,
+        mental_note: checkinData.mental_note,
+        emotional_rating: checkinData.emotional_rating,
+        emotional_note: checkinData.emotional_note,
+        physical_rating: checkinData.physical_rating,
+        physical_note: checkinData.physical_note,
+        social_rating: checkinData.social_rating,
+        social_note: checkinData.social_note,
+        spiritual_rating: checkinData.spiritual_rating,
+        spiritual_note: checkinData.spiritual_note,
+        journal_entry: checkinData.journal_entry,
+        is_private: checkinData.is_private
+      })
 
-      if (checkError && checkError.code !== 'PGRST116') {
-        // PGRST116 is "not found" which is expected if no check-in exists
-        console.error('Error checking existing check-in:', checkError)
-        toast.error('Failed to check existing check-in')
-        return
-      }
-
-      if (existingCheckin) {
-        // Check-in already exists for today
-        toast.error('You have already completed your evening check-in for today! 🌙')
-        router.push('/dashboard')
-        return
-      }
-
-      // Proceed with submission since no existing check-in found
-      const { error } = await supabase
-        .from('checkins')
-        .insert({
-          user_id: user.id,
-          type: 'pm',
-          mental_rating: checkinData.mental_rating,
-          mental_note: checkinData.mental_note,
-          emotional_rating: checkinData.emotional_rating,
-          emotional_note: checkinData.emotional_note,
-          physical_rating: checkinData.physical_rating,
-          physical_note: checkinData.physical_note,
-          social_rating: checkinData.social_rating,
-          social_note: checkinData.social_note,
-          spiritual_rating: checkinData.spiritual_rating,
-          spiritual_note: checkinData.spiritual_note,
-          journal_entry: checkinData.journal_entry,
-          is_private: checkinData.is_private,
-          checkin_date: today
-        })
-
-      if (error) {
-        console.error('Error submitting check-in:', error)
-        if (error.code === '23505') {
-          // Unique constraint violation - handle gracefully
-          toast.error('You have already completed your evening check-in for today! 🌙')
-        } else {
-          toast.error('Failed to submit check-in')
-        }
+      if (!result) {
+        toast.error('Failed to submit check-in')
         return
       }
 
       // Clean up any draft for this check-in type
       if (existingDraftId) {
-        await supabase
-          .from('check_in_drafts')
-          .delete()
-          .eq('id', existingDraftId)
+        await deleteDraft(existingDraftId)
       }
 
       toast.success('Evening check-in completed! 🌙')

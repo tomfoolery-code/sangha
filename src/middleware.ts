@@ -80,15 +80,16 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL('/dashboard', request.url))
   }
 
-  // Redirect to onboarding if user hasn't completed profile
+  // Redirect to onboarding if user hasn't completed onboarding
   if (user && request.nextUrl.pathname !== '/onboarding' && !isAuthRoute) {
     const { data: profile } = await supabase
       .from('user_profiles')
-      .select('email')
+      .select('onboarding_completed')
       .eq('id', user.id)
-      .single()
+      .maybeSingle()
 
-    if (!profile && request.nextUrl.pathname !== '/onboarding') {
+    // If no profile exists or onboarding not completed, redirect to onboarding
+    if (!profile || !profile.onboarding_completed) {
       return NextResponse.redirect(new URL('/onboarding', request.url))
     }
   }

@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { useAuth } from '@/contexts/AuthContext'
-import { supabase } from '@/lib/supabase'
+import { apiClient } from '@/lib/api-client'
+
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -24,23 +25,11 @@ interface UserStreaks {
   login_streak: number
 }
 
-interface CheckinStatus {
-  status: 'not-started' | 'in-progress' | 'completed'
-  draftId?: string
-  completedId?: string
-  currentStep?: number
-}
 
-interface TodayCheckins {
-  am: CheckinStatus
-  pm: CheckinStatus
-}
 
 interface UserGroup {
-  groups: {
-    name: string
-    member_count: number
-  }
+  name: string
+  member_count: number
 }
 
 export default function DashboardPage() {
@@ -49,9 +38,9 @@ export default function DashboardPage() {
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [streaks, setStreaks] = useState<UserStreaks>({ sobriety_days: 0, login_streak: 0 })
   const [groups, setGroups] = useState<UserGroup[]>([])
-  const [todayCheckins, setTodayCheckins] = useState<TodayCheckins>({
-    am: { status: 'not-started' },
-    pm: { status: 'not-started' }
+  const [checkinStatus, setCheckinStatus] = useState({
+    am: { completed: false, has_draft: false, draft_step: 1 },
+    pm: { completed: false, has_draft: false, draft_step: 1 }
   })
   const [loading, setLoading] = useState(true)
   const fetchingRef = useRef(false)
@@ -61,114 +50,22 @@ export default function DashboardPage() {
     if (fetchingRef.current) return
     fetchingRef.current = true
 
-    console.log('Auth state:', { user: user.id, session: session?.access_token ? 'present' : 'missing' })
-    console.log('Fetching data for user:', user.id)
-
-    // Check current session
-    const { data: currentSession } = await supabase.auth.getSession()
-    console.log('Current session:', currentSession.session ? 'active' : 'none')
+    console.log('Fetching dashboard data for user:', user.id)
 
     try {
-      // Fetch user profile
-      const { data: profileData, error: profileError } = await supabase
-        .from('user_profiles')
-        .select('id, email, first_name, last_name, last_login, created_at, onboarding_completed')
-        .eq('id', user.id)
-        .single()
+      // Use the dashboard API endpoint
+      const response = await apiClient.getDashboardData()
+      const dashboardData = response.data
 
-      console.log('Profile query result:', { profileData, profileError })
-
-      if (profileError) {
-        console.error('Error fetching profile:', profileError)
-        console.error('Profile error details:', JSON.stringify(profileError, null, 2))
-      } else {
-        setProfile(profileData)
-      }
-
-      // Fetch user streaks
-      const { data: streaksData, error: streaksError } = await supabase
-        .from('streaks')
-        .select('type, current_count')
-        .eq('user_id', user.id)
-
-      console.log('Streaks query result:', { streaksData, streaksError })
-
-      if (streaksError) {
-        console.error('Error fetching streaks:', streaksError)
-        console.error('Streaks error details:', JSON.stringify(streaksError, null, 2))
-      } else {
-        const sobrietyStreak = streaksData?.find(s => s.type === 'sobriety')
-        const loginStreak = streaksData?.find(s => s.type === 'login')
-
-        console.log('Parsed streaks:', { sobrietyStreak, loginStreak })
-
-        setStreaks({
-          sobriety_days: sobrietyStreak?.current_count || 0,
-          login_streak: loginStreak?.current_count || 0
-        })
-      }
-
-      // Fetch user groups
-      const { data: groupsData, error: groupsError } = await supabase
-        .from('user_groups')
-        .select(`
-          groups (
-            name,
-            member_count
-          )
-        `)
-        .eq('user_id', user.id)
-        .eq('is_active', true)
-
-      console.log('Groups query result:', { groupsData, groupsError })
-
-      if (groupsError) {
-        console.error('Error fetching groups:', groupsError)
-        console.error('Groups error details:', JSON.stringify(groupsError, null, 2))
-      } else {
-        setGroups(groupsData || [])
-      }
-
-      // Fetch today's check-ins and drafts
-      const today = new Date().toISOString().split('T')[0]
-
-      // Check for completed check-ins
-      const { data: checkinsData, error: checkinsError } = await supabase
-        .from('checkins')
-        .select('id, type')
-        .eq('user_id', user.id)
-        .eq('checkin_date', today)
-
-      // Check for drafts
-      const { data: draftsData, error: draftsError } = await supabase
-        .from('check_in_drafts')
-        .select('id, check_in_type, current_step')
-        .eq('user_id', user.id)
-        .eq('draft_date', today)
-
-      if (!checkinsError && !draftsError) {
-        const amCompleted = checkinsData?.find(c => c.type === 'am')
-        const pmCompleted = checkinsData?.find(c => c.type === 'pm')
-        const amDraft = draftsData?.find(d => d.check_in_type === 'am')
-        const pmDraft = draftsData?.find(d => d.check_in_type === 'pm')
-
-        setTodayCheckins({
-          am: {
-            status: amCompleted ? 'completed' : amDraft ? 'in-progress' : 'not-started',
-            completedId: amCompleted?.id,
-            draftId: amDraft?.id,
-            currentStep: amDraft?.current_step
-          },
-          pm: {
-            status: pmCompleted ? 'completed' : pmDraft ? 'in-progress' : 'not-started',
-            completedId: pmCompleted?.id,
-            draftId: pmDraft?.id,
-            currentStep: pmDraft?.current_step
-          }
-        })
+      if (dashboardData) {
+        setProfile(dashboardData.profile)
+        setStreaks(dashboardData.streaks)
+        setGroups(dashboardData.groups)
+        // Accept both camelCase and snake_case from the API
+        setCheckinStatus(dashboardData.checkinStatus || dashboardData.checkin_status)
       }
     } catch (error) {
-      console.error('Error fetching user data:', error)
+      console.error('Error fetching dashboard data:', error)
     } finally {
       fetchingRef.current = false
       setLoading(false)
@@ -299,12 +196,12 @@ export default function DashboardPage() {
                   <Sun className="h-4 w-4 text-yellow-600" />
                   <span>Morning</span>
                 </div>
-                {todayCheckins.am.status === 'completed' ? (
+                {checkinStatus?.am?.completed ? (
                   <div className="flex items-center gap-1 text-green-600">
                     <CheckCircle className="h-4 w-4" />
                     <span>Complete</span>
                   </div>
-                ) : todayCheckins.am.status === 'in-progress' ? (
+                ) : checkinStatus?.am?.has_draft ? (
                   <div className="flex items-center gap-1 text-blue-600">
                     <Loader2 className="h-4 w-4" />
                     <span>In Progress</span>
@@ -319,12 +216,12 @@ export default function DashboardPage() {
                   <Moon className="h-4 w-4 text-indigo-600" />
                   <span>Evening</span>
                 </div>
-                {todayCheckins.pm.status === 'completed' ? (
+                {checkinStatus?.pm?.completed ? (
                   <div className="flex items-center gap-1 text-green-600">
                     <CheckCircle className="h-4 w-4" />
                     <span>Complete</span>
                   </div>
-                ) : todayCheckins.pm.status === 'in-progress' ? (
+                ) : checkinStatus?.pm?.has_draft ? (
                   <div className="flex items-center gap-1 text-blue-600">
                     <Loader2 className="h-4 w-4" />
                     <span>In Progress</span>
@@ -342,31 +239,31 @@ export default function DashboardPage() {
                   const hour = now.getHours()
 
                   // If both completed, go to general check-in page
-                  if (todayCheckins.am.status === 'completed' && todayCheckins.pm.status === 'completed') {
+                  if (checkinStatus?.am?.completed && checkinStatus?.pm?.completed) {
                     router.push('/checkin')
                     return
                   }
 
                   // If AM is in progress, resume AM
-                  if (todayCheckins.am.status === 'in-progress') {
+                  if (checkinStatus?.am?.has_draft) {
                     router.push('/checkin/am')
                     return
                   }
 
                   // If PM is in progress, resume PM
-                  if (todayCheckins.pm.status === 'in-progress') {
+                  if (checkinStatus?.pm?.has_draft) {
                     router.push('/checkin/pm')
                     return
                   }
 
                   // If AM not completed and it's before 3 PM, suggest AM
-                  if (todayCheckins.am.status === 'not-started' && hour < 15) {
+                  if (!checkinStatus?.am?.completed && hour < 15) {
                     router.push('/checkin/am')
                     return
                   }
 
                   // If PM not completed and it's after 3 PM, suggest PM
-                  if (todayCheckins.pm.status === 'not-started' && hour >= 15) {
+                  if (!checkinStatus?.pm?.completed && hour >= 15) {
                     router.push('/checkin/pm')
                     return
                   }
@@ -374,16 +271,16 @@ export default function DashboardPage() {
                   // Default to check-in selection page
                   router.push('/checkin')
                 }}
-                variant={todayCheckins.am.status === 'completed' && todayCheckins.pm.status === 'completed' ? "outline" : "default"}
+                variant={checkinStatus?.am?.completed && checkinStatus?.pm?.completed ? "outline" : "default"}
               >
                 {(() => {
-                  if (todayCheckins.am.status === 'completed' && todayCheckins.pm.status === 'completed') {
+                  if (checkinStatus?.am?.completed && checkinStatus?.pm?.completed) {
                     return "View Check-ins"
                   }
-                  if (todayCheckins.am.status === 'in-progress') {
+                  if (checkinStatus?.am?.has_draft) {
                     return "Resume AM Check-in"
                   }
-                  if (todayCheckins.pm.status === 'in-progress') {
+                  if (checkinStatus?.pm?.has_draft) {
                     return "Resume PM Check-in"
                   }
                   return "Start Check-in"
@@ -424,9 +321,9 @@ export default function DashboardPage() {
                 {groups.map((userGroup, index) => (
                   <div key={index} className="flex items-center justify-between p-3 border rounded-lg">
                     <div>
-                      <h3 className="font-medium">{userGroup.groups.name}</h3>
+                      <h3 className="font-medium">{userGroup.name}</h3>
                       <p className="text-sm text-gray-600">
-                        {userGroup.groups.member_count} members
+                        {userGroup.member_count} members
                       </p>
                     </div>
                     <Badge variant="secondary">Active</Badge>
