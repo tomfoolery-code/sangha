@@ -143,6 +143,15 @@ export async function POST(request: NextRequest) {
       draftData.shared_with_group = Boolean(body.shared_with_group)
     }
 
+    // Add gratitude and learning fields - temporarily disabled due to schema cache issue
+    // TODO: Re-enable once Supabase schema cache is refreshed
+    // if (body.gratitude !== undefined) {
+    //   draftData.gratitude = sanitizeString(body.gratitude, 1000) || null
+    // }
+    // if (body.learning !== undefined) {
+    //   draftData.learning = sanitizeString(body.learning, 1000) || null
+    // }
+
     // Upsert draft (create or update)
     const { data: draft, error } = await supabase
       .from('check_in_drafts')

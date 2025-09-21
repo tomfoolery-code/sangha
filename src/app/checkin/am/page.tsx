@@ -30,6 +30,11 @@ interface CheckinData {
 }
 
 export default function AMCheckinPage() {
+  if (typeof window !== 'undefined') {
+    // Unified single-page flow now lives at /checkin
+    window.location.replace('/checkin?type=am')
+    return null
+  }
   const { user, loading: authLoading } = useAuth()
   const { createCheckin, saveDraft, getDrafts, deleteDraft } = useCheckins()
   const router = useRouter()
@@ -202,6 +207,8 @@ export default function AMCheckinPage() {
 
   const submitCheckin = async () => {
     if (!user) return
+
+    if (loading) return
 
     try {
       setLoading(true)

@@ -23,18 +23,43 @@ class ApiClient {
 
     try {
       const response = await fetch(url, config)
-      const data = await response.json()
 
-      if (!response.ok) {
-        throw new Error(data.error || `HTTP error! status: ${response.status}`)
+      // Attempt to parse JSON, but guard against HTML or empty bodies
+      let data: any = null
+      const contentType = response.headers.get('content-type') || ''
+      if (contentType.includes('application/json')) {
+        try {
+          data = await response.json()
+        } catch {
+          data = null
+        }
       }
 
-      return data
+      if (!response.ok) {
+        // Handle rate limit gracefully
+        if (response.status === 429) {
+          const retryAfter = response.headers.get('Retry-After')
+          const msg = (data && data.error) || 'Rate limit exceeded'
+          return {
+            success: false,
+            error: `${msg}. Please wait ${retryAfter ? `${retryAfter}s` : 'a moment'} and try again.`,
+          }
+        }
+
+        // Return normalized error shape instead of throwing
+        return {
+          success: false,
+          error: (data && data.error) || `HTTP error! status: ${response.status}`,
+        }
+      }
+
+      // For successful responses, return parsed data or a default shape
+      return (data ?? { success: true })
     } catch (error: any) {
       console.error(`API request failed: ${endpoint}`, error)
       return {
         success: false,
-        error: error.message || 'Network error occurred'
+        error: error?.message || 'Network error occurred',
       }
     }
   }

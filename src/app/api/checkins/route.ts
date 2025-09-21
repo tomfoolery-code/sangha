@@ -121,17 +121,10 @@ async function handlePOST(request: NextRequest) {
 
   const existingCheckin = (todaysCheckins || []).find((c: any) => (c.check_in_type ?? c.checkin_type ?? c.type) === body.check_in_type)
 
-    if (existingCheckin) {
-      return NextResponse.json(
-        createApiResponse(false, null, `You have already completed your ${body.check_in_type === 'am' ? 'morning' : 'evening'} check-in for today`),
-        { status: 409 }
-      )
-    }
-
-    // Create check-in
+    // Prepare check-in data
     const checkinData = {
       user_id: user.id,
-      type: body.check_in_type, // DB column is 'type' (enum), map from request's check_in_type
+      type: body.check_in_type, // DB column is 'type', not 'check_in_type'
       mental_rating: body.mental_rating,
       mental_note: sanitizeString(body.mental_note, 500) || null,
       emotional_rating: body.emotional_rating,
@@ -142,28 +135,55 @@ async function handlePOST(request: NextRequest) {
       social_note: sanitizeString(body.social_note, 500) || null,
       spiritual_rating: body.spiritual_rating,
       spiritual_note: sanitizeString(body.spiritual_note, 500) || null,
-      journal_entry: sanitizeString(body.journal_entry, 2000),
-      is_private: Boolean(body.is_private)
+      journal_entry: (() => {
+        let journal = sanitizeString(body.journal_entry, 2000) || ''
+        // Append gratitude and learning to journal as workaround for schema cache issue
+        if (body.gratitude) journal += `\n\nGratitude: ${sanitizeString(body.gratitude, 1000)}`
+        if (body.learning) journal += `\n\nLearning: ${sanitizeString(body.learning, 1000)}`
+        return journal || 'Daily check-in summary'
+      })(),
+      // gratitude: sanitizeString(body.gratitude, 1000) || null, // Temporarily disabled due to schema cache
+      // learning: sanitizeString(body.learning, 1000) || null,   // Temporarily disabled due to schema cache
+      is_private: Boolean(body.is_private),
+      updated_at: new Date().toISOString()
     }
 
-    const { data: checkin, error } = await supabase
-      .from('checkins')
-      .insert(checkinData)
-      .select()
-      .single()
+    let checkin, error
+
+    if (existingCheckin) {
+      // Update existing check-in
+      const result = await supabase
+        .from('checkins')
+        .update(checkinData)
+        .eq('id', existingCheckin.id)
+        .select()
+        .single()
+      checkin = result.data
+      error = result.error
+    } else {
+      // Create new check-in
+      const result = await supabase
+        .from('checkins')
+        .insert(checkinData)
+        .select()
+        .single()
+      checkin = result.data
+      error = result.error
+    }
 
     if (error) {
-      console.error('Check-in creation error:', error)
-      const errorMessage = `Failed to create check-in${error.message ? `: ${error.message}` : ''}${error.details ? ` — ${error.details}` : ''}`
+      console.error('Check-in save error:', error)
+      const errorMessage = `Failed to save check-in${error.message ? `: ${error.message}` : ''}${error.details ? ` — ${error.details}` : ''}`
       return NextResponse.json(
         createApiResponse(false, null, errorMessage),
         { status: 500 }
       )
     }
 
+    const action = existingCheckin ? 'updated' : 'created'
     return NextResponse.json(
-      createApiResponse(true, checkin, undefined, 'Check-in created successfully'),
-      { status: 201 }
+      createApiResponse(true, checkin, undefined, `Check-in ${action} successfully`),
+      { status: existingCheckin ? 200 : 201 }
     )
 
   } catch (error: any) {

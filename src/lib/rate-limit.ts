@@ -99,7 +99,7 @@ export const rateLimiters = {
   // Check-in creation (prevent spam)
   checkinCreate: createRateLimit({
     windowMs: 60 * 1000, // 1 minute
-    maxRequests: 5 // 5 requests per minute
+    maxRequests: 25 // 25 requests per minute
   }),
 
   // Draft saving (more lenient for auto-save)

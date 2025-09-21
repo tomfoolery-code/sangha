@@ -81,6 +81,80 @@ export type Database = {
           updated_at?: string
         }
       }
+      check_in_drafts: {
+        Row: {
+          id: string
+          user_id: string
+          check_in_type: 'am' | 'pm'
+          current_step: number | null
+          gratitude_or_lesson: string | null
+          mental_rating: number | null
+          mental_note: string | null
+          emotional_rating: number | null
+          emotional_note: string | null
+          physical_rating: number | null
+          physical_note: string | null
+          social_rating: number | null
+          social_note: string | null
+          spiritual_rating: number | null
+          spiritual_note: string | null
+          journal_entry: string | null
+          shared_with_group: boolean | null
+          created_at: string | null
+          updated_at: string | null
+          draft_date: string | null
+          gratitude: string | null
+          learning: string | null
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          check_in_type: 'am' | 'pm'
+          current_step?: number | null
+          gratitude_or_lesson?: string | null
+          mental_rating?: number | null
+          mental_note?: string | null
+          emotional_rating?: number | null
+          emotional_note?: string | null
+          physical_rating?: number | null
+          physical_note?: string | null
+          social_rating?: number | null
+          social_note?: string | null
+          spiritual_rating?: number | null
+          spiritual_note?: string | null
+          journal_entry?: string | null
+          shared_with_group?: boolean | null
+          created_at?: string | null
+          updated_at?: string | null
+          draft_date?: string | null
+          gratitude?: string | null
+          learning?: string | null
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          check_in_type?: 'am' | 'pm'
+          current_step?: number | null
+          gratitude_or_lesson?: string | null
+          mental_rating?: number | null
+          mental_note?: string | null
+          emotional_rating?: number | null
+          emotional_note?: string | null
+          physical_rating?: number | null
+          physical_note?: string | null
+          social_rating?: number | null
+          social_note?: string | null
+          spiritual_rating?: number | null
+          spiritual_note?: string | null
+          journal_entry?: string | null
+          shared_with_group?: boolean | null
+          created_at?: string | null
+          updated_at?: string | null
+          draft_date?: string | null
+          gratitude?: string | null
+          learning?: string | null
+        }
+      }
       user_profiles: {
         Row: {
           id: string

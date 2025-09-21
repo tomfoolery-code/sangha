@@ -13,6 +13,7 @@ import { Progress } from '@/components/ui/progress'
 import { MepssRating } from '@/components/MepssRating'
 import { Loader2, Moon, Brain, Heart, Dumbbell, Users, Sparkles, ArrowLeft, Calendar, BookOpen } from 'lucide-react'
 import { toast } from 'sonner'
+import { supabase } from '@/lib/supabase'
 
 interface CheckinData {
   mental_rating: number
@@ -30,6 +31,11 @@ interface CheckinData {
 }
 
 export default function PMCheckinPage() {
+  if (typeof window !== 'undefined') {
+    // Unified single-page flow now lives at /checkin
+    window.location.replace('/checkin?type=pm')
+    return null
+  }
   const { user, loading: authLoading } = useAuth()
   const { createCheckin, deleteDraft } = useCheckins()
   const router = useRouter()
@@ -233,6 +239,8 @@ export default function PMCheckinPage() {
 
   const submitCheckin = async () => {
     if (!user) return
+
+    if (loading) return
 
     try {
       setLoading(true)

@@ -7,7 +7,7 @@ import { apiClient } from '@/lib/api-client'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Loader2, Heart, Users, Calendar, Target, LogOut, CheckCircle, Sun, Moon } from 'lucide-react'
+import { Loader2, Heart, Users, Calendar, Target, LogOut, CheckCircle, Sun, Moon, Edit3, Clock } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 
 interface UserProfile {
@@ -137,7 +137,7 @@ export default function DashboardPage() {
       {/* Main Content */}
       <div className="container mx-auto px-4 py-8">
         {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Days Sober</CardTitle>
@@ -164,18 +164,7 @@ export default function DashboardPage() {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Community Groups</CardTitle>
-              <Users className="h-4 w-4 text-green-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{groups.length}</div>
-              <p className="text-xs text-muted-foreground">
-                Connected communities
-              </p>
-            </CardContent>
-          </Card>
+
         </div>
 
         {/* Quick Actions */}
@@ -187,105 +176,77 @@ export default function DashboardPage() {
                 Daily Check-in
               </CardTitle>
               <CardDescription>
-                Complete your MEPSS check-in to track your well-being
+                See your AM/PM status and pick what to do next
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="flex items-center justify-between text-sm">
+            <CardContent className="space-y-4">
+              {/* AM row */}
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Sun className="h-4 w-4 text-yellow-600" />
-                  <span>Morning</span>
+                  <span className="font-medium">Morning</span>
+                  {checkinStatus?.am?.completed ? (
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-700 flex items-center gap-1">
+                      <CheckCircle className="h-3 w-3" /> Completed
+                    </span>
+                  ) : checkinStatus?.am?.has_draft ? (
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 flex items-center gap-1">
+                      <Edit3 className="h-3 w-3" /> In progress
+                    </span>
+                  ) : (
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">Not started</span>
+                  )}
                 </div>
-                {checkinStatus?.am?.completed ? (
-                  <div className="flex items-center gap-1 text-green-600">
-                    <CheckCircle className="h-4 w-4" />
-                    <span>Complete</span>
-                  </div>
-                ) : checkinStatus?.am?.has_draft ? (
-                  <div className="flex items-center gap-1 text-blue-600">
-                    <Loader2 className="h-4 w-4" />
-                    <span>In Progress</span>
-                  </div>
-                ) : (
-                  <span className="text-gray-500">Not Started</span>
-                )}
+                <div className="flex-1 sm:flex-none">
+                  {checkinStatus?.am?.completed ? (
+                    <Button className="w-full sm:w-auto" variant="outline" onClick={() => router.push('/checkin/confirmation?type=am')}>
+                      View
+                    </Button>
+                  ) : checkinStatus?.am?.has_draft ? (
+                    <Button className="w-full sm:w-auto bg-amber-600 hover:bg-amber-700 text-white" onClick={() => router.push('/checkin/am')}>
+                      Resume
+                    </Button>
+                  ) : (
+                    <Button className="w-full sm:w-auto" onClick={() => router.push('/checkin/am')}>
+                      Start
+                    </Button>
+                  )}
+                </div>
               </div>
 
-              <div className="flex items-center justify-between text-sm">
+              {/* PM row */}
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Moon className="h-4 w-4 text-indigo-600" />
-                  <span>Evening</span>
+                  <span className="font-medium">Evening</span>
+                  {checkinStatus?.pm?.completed ? (
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-700 flex items-center gap-1">
+                      <CheckCircle className="h-3 w-3" /> Completed
+                    </span>
+                  ) : checkinStatus?.pm?.has_draft ? (
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 flex items-center gap-1">
+                      <Edit3 className="h-3 w-3" /> In progress
+                    </span>
+                  ) : (
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">Not started</span>
+                  )}
                 </div>
-                {checkinStatus?.pm?.completed ? (
-                  <div className="flex items-center gap-1 text-green-600">
-                    <CheckCircle className="h-4 w-4" />
-                    <span>Complete</span>
-                  </div>
-                ) : checkinStatus?.pm?.has_draft ? (
-                  <div className="flex items-center gap-1 text-blue-600">
-                    <Loader2 className="h-4 w-4" />
-                    <span>In Progress</span>
-                  </div>
-                ) : (
-                  <span className="text-gray-500">Not Started</span>
-                )}
+                <div className="flex-1 sm:flex-none">
+                  {checkinStatus?.pm?.completed ? (
+                    <Button className="w-full sm:w-auto" variant="outline" onClick={() => router.push('/checkin/confirmation?type=pm')}>
+                      View
+                    </Button>
+                  ) : checkinStatus?.pm?.has_draft ? (
+                    <Button className="w-full sm:w-auto bg-amber-600 hover:bg-amber-700 text-white" onClick={() => router.push('/checkin/pm')}>
+                      Resume
+                    </Button>
+                  ) : (
+                    <Button className="w-full sm:w-auto" onClick={() => router.push('/checkin/pm')}>
+                      Start
+                    </Button>
+                  )}
+                </div>
               </div>
-
-              <Button
-                className="w-full"
-                onClick={() => {
-                  // Determine which check-in to navigate to
-                  const now = new Date()
-                  const hour = now.getHours()
-
-                  // If both completed, go to general check-in page
-                  if (checkinStatus?.am?.completed && checkinStatus?.pm?.completed) {
-                    router.push('/checkin')
-                    return
-                  }
-
-                  // If AM is in progress, resume AM
-                  if (checkinStatus?.am?.has_draft) {
-                    router.push('/checkin/am')
-                    return
-                  }
-
-                  // If PM is in progress, resume PM
-                  if (checkinStatus?.pm?.has_draft) {
-                    router.push('/checkin/pm')
-                    return
-                  }
-
-                  // If AM not completed and it's before 3 PM, suggest AM
-                  if (!checkinStatus?.am?.completed && hour < 15) {
-                    router.push('/checkin/am')
-                    return
-                  }
-
-                  // If PM not completed and it's after 3 PM, suggest PM
-                  if (!checkinStatus?.pm?.completed && hour >= 15) {
-                    router.push('/checkin/pm')
-                    return
-                  }
-
-                  // Default to check-in selection page
-                  router.push('/checkin')
-                }}
-                variant={checkinStatus?.am?.completed && checkinStatus?.pm?.completed ? "outline" : "default"}
-              >
-                {(() => {
-                  if (checkinStatus?.am?.completed && checkinStatus?.pm?.completed) {
-                    return "View Check-ins"
-                  }
-                  if (checkinStatus?.am?.has_draft) {
-                    return "Resume AM Check-in"
-                  }
-                  if (checkinStatus?.pm?.has_draft) {
-                    return "Resume PM Check-in"
-                  }
-                  return "Start Check-in"
-                })()}
-              </Button>
             </CardContent>
           </Card>
 
@@ -307,34 +268,7 @@ export default function DashboardPage() {
           </Card>
         </div>
 
-        {/* Groups */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Your Communities</CardTitle>
-            <CardDescription>
-              Groups you're part of in your recovery journey
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {groups.length > 0 ? (
-              <div className="space-y-3">
-                {groups.map((userGroup, index) => (
-                  <div key={index} className="flex items-center justify-between p-3 border rounded-lg">
-                    <div>
-                      <h3 className="font-medium">{userGroup.name}</h3>
-                      <p className="text-sm text-gray-600">
-                        {userGroup.member_count} members
-                      </p>
-                    </div>
-                    <Badge variant="secondary">Active</Badge>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-gray-600">No groups joined yet.</p>
-            )}
-          </CardContent>
-        </Card>
+
       </div>
     </div>
   )
