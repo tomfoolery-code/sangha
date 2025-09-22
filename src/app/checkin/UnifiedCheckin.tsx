@@ -11,23 +11,12 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
+import { EnhancedSlider } from "@/components/ui/enhanced-slider"
+import { EmojiSelector } from "@/components/ui/emoji-selector"
 import { Loader2, Sun, Moon, Brain, Heart, Dumbbell, Users, Sparkles, Calendar, ChevronDown, Smile } from "lucide-react"
 import EmojiPicker from 'emoji-picker-react'
 
-// Simple slider using native input for reliability
-function Slider({ value, onChange, className = "" }: { value: number | null; onChange: (v: number) => void; className?: string }) {
-  return (
-    <input
-      type="range"
-      min={1}
-      max={10}
-      step={1}
-      value={value ?? 5}
-      onChange={(e) => onChange(Number(e.target.value))}
-      className={`w-full ${className}`}
-    />
-  )
-}
+
 
 
 type CheckinType = "am" | "pm"
@@ -72,6 +61,15 @@ export default function UnifiedCheckin() {
   })
   const [expanded, setExpanded] = useState<{ [k: string]: boolean }>({})
 
+  // Emoji state for each dimension
+  const [emojis, setEmojis] = useState<{ [k: string]: string[] }>({
+    mental: [],
+    emotional: [],
+    physical: [],
+    social: [],
+    spiritual: [],
+  })
+
   // New state for enhanced features
   const [gratitude, setGratitude] = useState("")
   const [learning, setLearning] = useState("")
@@ -92,6 +90,21 @@ export default function UnifiedCheckin() {
       }))
     }
     setShowEmojiPicker(null)
+  }
+
+  // Emoji handling for dimensions
+  const handleEmojiAdd = (dimension: string, emoji: string) => {
+    setEmojis(prev => ({
+      ...prev,
+      [dimension]: [...prev[dimension], emoji]
+    }))
+  }
+
+  const handleEmojiRemove = (dimension: string, emoji: string) => {
+    setEmojis(prev => ({
+      ...prev,
+      [dimension]: prev[dimension].filter(e => e !== emoji)
+    }))
   }
 
   // Close emoji picker when clicking outside
@@ -150,6 +163,13 @@ export default function UnifiedCheckin() {
             social: existingCheckin.social_note || "",
             spiritual: existingCheckin.spiritual_note || "",
           })
+          setEmojis({
+            mental: existingCheckin.mental_emojis || [],
+            emotional: existingCheckin.emotional_emojis || [],
+            physical: existingCheckin.physical_emojis || [],
+            social: existingCheckin.social_emojis || [],
+            spiritual: existingCheckin.spiritual_emojis || [],
+          })
           setGratitude(existingCheckin.gratitude || "")
           setLearning(existingCheckin.learning || "")
           setExpanded({
@@ -186,6 +206,13 @@ export default function UnifiedCheckin() {
         social: d.social_note || "",
         spiritual: d.spiritual_note || "",
       })
+      setEmojis({
+        mental: d.mental_emojis || [],
+        emotional: d.emotional_emojis || [],
+        physical: d.physical_emojis || [],
+        social: d.social_emojis || [],
+        spiritual: d.spiritual_emojis || [],
+      })
       // Load gratitude and learning from draft
       setGratitude(d.gratitude || "")
       setLearning(d.learning || "")
@@ -201,6 +228,7 @@ export default function UnifiedCheckin() {
       setDraftId(null)
       setRatings({ mental: null, emotional: null, physical: null, social: null, spiritual: null })
       setNotes({ mental: "", emotional: "", physical: "", social: "", spiritual: "" })
+      setEmojis({ mental: [], emotional: [], physical: [], social: [], spiritual: [] })
       setGratitude("")
       setLearning("")
       setExpanded({})
@@ -241,14 +269,19 @@ export default function UnifiedCheckin() {
         current_step: 6,
         mental_rating: ratings.mental ?? undefined,
         mental_note: notes.mental,
+        mental_emojis: emojis.mental.length > 0 ? emojis.mental : undefined,
         emotional_rating: ratings.emotional ?? undefined,
         emotional_note: notes.emotional,
+        emotional_emojis: emojis.emotional.length > 0 ? emojis.emotional : undefined,
         physical_rating: ratings.physical ?? undefined,
         physical_note: notes.physical,
+        physical_emojis: emojis.physical.length > 0 ? emojis.physical : undefined,
         social_rating: ratings.social ?? undefined,
         social_note: notes.social,
+        social_emojis: emojis.social.length > 0 ? emojis.social : undefined,
         spiritual_rating: ratings.spiritual ?? undefined,
         spiritual_note: notes.spiritual,
+        spiritual_emojis: emojis.spiritual.length > 0 ? emojis.spiritual : undefined,
         gratitude: gratitude,
         learning: learning,
         journal_entry: buildJournal(),
@@ -258,7 +291,7 @@ export default function UnifiedCheckin() {
     }, 2000)
 
     return () => clearTimeout(t)
-  }, [user, type, ratings, notes, gratitude, learning, draftId, saveDraft, buildJournal, completedToday, isEditing])
+  }, [user, type, ratings, notes, emojis, gratitude, learning, draftId, saveDraft, buildJournal, completedToday, isEditing])
 
   const canReview = useMemo(() => {
     const allRated = Object.values(ratings).every((v) => typeof v === "number" && v >= 1 && v <= 10)
@@ -284,14 +317,19 @@ export default function UnifiedCheckin() {
         current_step: 6,
         mental_rating: ratings.mental ?? undefined,
         mental_note: notes.mental,
+        mental_emojis: emojis.mental.length > 0 ? emojis.mental : undefined,
         emotional_rating: ratings.emotional ?? undefined,
         emotional_note: notes.emotional,
+        emotional_emojis: emojis.emotional.length > 0 ? emojis.emotional : undefined,
         physical_rating: ratings.physical ?? undefined,
         physical_note: notes.physical,
+        physical_emojis: emojis.physical.length > 0 ? emojis.physical : undefined,
         social_rating: ratings.social ?? undefined,
         social_note: notes.social,
+        social_emojis: emojis.social.length > 0 ? emojis.social : undefined,
         spiritual_rating: ratings.spiritual ?? undefined,
         spiritual_note: notes.spiritual,
+        spiritual_emojis: emojis.spiritual.length > 0 ? emojis.spiritual : undefined,
         gratitude: gratitude,
         learning: learning,
         journal_entry: buildJournal(),
@@ -388,28 +426,27 @@ export default function UnifiedCheckin() {
   </div>
 </CardHeader>
             <CardContent className="space-y-3">
-              <Slider value={ratings.mental} onChange={(v) => setRating("mental", v)} className={metaFor(ratings.mental).accent} />
+              <EnhancedSlider
+                value={ratings.mental}
+                onChange={(v) => setRating("mental", v)}
+                color={metaFor(ratings.mental).color}
+              />
               {(expanded.mental || ratings.mental != null) && (
-                <div className="space-y-2 transition-all">
-                  <div className="flex items-center justify-between">
+                <div className="space-y-3 transition-all">
+                  <EmojiSelector
+                    selectedEmojis={emojis.mental}
+                    onEmojiAdd={(emoji) => handleEmojiAdd('mental', emoji)}
+                    onEmojiRemove={(emoji) => handleEmojiRemove('mental', emoji)}
+                    maxEmojis={3}
+                  />
+                  <div>
                     <Label htmlFor="mental_note">Notes (optional)</Label>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setShowEmojiPicker(showEmojiPicker === 'mental' ? null : 'mental')}
-                      className="h-8 w-8 p-0"
-                    >
-                      <Smile className="h-4 w-4" />
-                    </Button>
-                  </div>
-                  <div className="relative">
-                    <Textarea id="mental_note" value={notes.mental} onChange={(e) => setNotes(p => ({...p, mental: e.target.value}))} />
-                    {showEmojiPicker === 'mental' && (
-                      <div className="absolute top-full left-0 z-50 mt-1">
-                        <EmojiPicker onEmojiClick={(emoji) => addEmoji(emoji, 'mental')} />
-                      </div>
-                    )}
+                    <Textarea
+                      id="mental_note"
+                      value={notes.mental}
+                      onChange={(e) => setNotes(p => ({...p, mental: e.target.value}))}
+                      className="mt-1"
+                    />
                   </div>
                 </div>
               )}
@@ -430,28 +467,27 @@ export default function UnifiedCheckin() {
   </div>
 </CardHeader>
             <CardContent className="space-y-3">
-              <Slider value={ratings.emotional} onChange={(v) => setRating("emotional", v)} className={metaFor(ratings.emotional).accent} />
+              <EnhancedSlider
+                value={ratings.emotional}
+                onChange={(v) => setRating("emotional", v)}
+                color={metaFor(ratings.emotional).color}
+              />
               {(expanded.emotional || ratings.emotional != null) && (
-                <div className="space-y-2 transition-all">
-                  <div className="flex items-center justify-between">
+                <div className="space-y-3 transition-all">
+                  <EmojiSelector
+                    selectedEmojis={emojis.emotional}
+                    onEmojiAdd={(emoji) => handleEmojiAdd('emotional', emoji)}
+                    onEmojiRemove={(emoji) => handleEmojiRemove('emotional', emoji)}
+                    maxEmojis={3}
+                  />
+                  <div>
                     <Label htmlFor="emotional_note">Notes (optional)</Label>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setShowEmojiPicker(showEmojiPicker === 'emotional' ? null : 'emotional')}
-                      className="h-8 w-8 p-0"
-                    >
-                      <Smile className="h-4 w-4" />
-                    </Button>
-                  </div>
-                  <div className="relative">
-                    <Textarea id="emotional_note" value={notes.emotional} onChange={(e) => setNotes(p => ({...p, emotional: e.target.value}))} />
-                    {showEmojiPicker === 'emotional' && (
-                      <div className="absolute top-full left-0 z-50 mt-1">
-                        <EmojiPicker onEmojiClick={(emoji) => addEmoji(emoji, 'emotional')} />
-                      </div>
-                    )}
+                    <Textarea
+                      id="emotional_note"
+                      value={notes.emotional}
+                      onChange={(e) => setNotes(p => ({...p, emotional: e.target.value}))}
+                      className="mt-1"
+                    />
                   </div>
                 </div>
               )}
@@ -472,28 +508,27 @@ export default function UnifiedCheckin() {
   </div>
 </CardHeader>
             <CardContent className="space-y-3">
-              <Slider value={ratings.physical} onChange={(v) => setRating("physical", v)} className={metaFor(ratings.physical).accent} />
+              <EnhancedSlider
+                value={ratings.physical}
+                onChange={(v) => setRating("physical", v)}
+                color={metaFor(ratings.physical).color}
+              />
               {(expanded.physical || ratings.physical != null) && (
-                <div className="space-y-2 transition-all">
-                  <div className="flex items-center justify-between">
+                <div className="space-y-3 transition-all">
+                  <EmojiSelector
+                    selectedEmojis={emojis.physical}
+                    onEmojiAdd={(emoji) => handleEmojiAdd('physical', emoji)}
+                    onEmojiRemove={(emoji) => handleEmojiRemove('physical', emoji)}
+                    maxEmojis={3}
+                  />
+                  <div>
                     <Label htmlFor="physical_note">Notes (optional)</Label>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setShowEmojiPicker(showEmojiPicker === 'physical' ? null : 'physical')}
-                      className="h-8 w-8 p-0"
-                    >
-                      <Smile className="h-4 w-4" />
-                    </Button>
-                  </div>
-                  <div className="relative">
-                    <Textarea id="physical_note" value={notes.physical} onChange={(e) => setNotes(p => ({...p, physical: e.target.value}))} />
-                    {showEmojiPicker === 'physical' && (
-                      <div className="absolute top-full left-0 z-50 mt-1">
-                        <EmojiPicker onEmojiClick={(emoji) => addEmoji(emoji, 'physical')} />
-                      </div>
-                    )}
+                    <Textarea
+                      id="physical_note"
+                      value={notes.physical}
+                      onChange={(e) => setNotes(p => ({...p, physical: e.target.value}))}
+                      className="mt-1"
+                    />
                   </div>
                 </div>
               )}
@@ -514,28 +549,27 @@ export default function UnifiedCheckin() {
   </div>
 </CardHeader>
             <CardContent className="space-y-3">
-              <Slider value={ratings.social} onChange={(v) => setRating("social", v)} className={metaFor(ratings.social).accent} />
+              <EnhancedSlider
+                value={ratings.social}
+                onChange={(v) => setRating("social", v)}
+                color={metaFor(ratings.social).color}
+              />
               {(expanded.social || ratings.social != null) && (
-                <div className="space-y-2 transition-all">
-                  <div className="flex items-center justify-between">
+                <div className="space-y-3 transition-all">
+                  <EmojiSelector
+                    selectedEmojis={emojis.social}
+                    onEmojiAdd={(emoji) => handleEmojiAdd('social', emoji)}
+                    onEmojiRemove={(emoji) => handleEmojiRemove('social', emoji)}
+                    maxEmojis={3}
+                  />
+                  <div>
                     <Label htmlFor="social_note">Notes (optional)</Label>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setShowEmojiPicker(showEmojiPicker === 'social' ? null : 'social')}
-                      className="h-8 w-8 p-0"
-                    >
-                      <Smile className="h-4 w-4" />
-                    </Button>
-                  </div>
-                  <div className="relative">
-                    <Textarea id="social_note" value={notes.social} onChange={(e) => setNotes(p => ({...p, social: e.target.value}))} />
-                    {showEmojiPicker === 'social' && (
-                      <div className="absolute top-full left-0 z-50 mt-1">
-                        <EmojiPicker onEmojiClick={(emoji) => addEmoji(emoji, 'social')} />
-                      </div>
-                    )}
+                    <Textarea
+                      id="social_note"
+                      value={notes.social}
+                      onChange={(e) => setNotes(p => ({...p, social: e.target.value}))}
+                      className="mt-1"
+                    />
                   </div>
                 </div>
               )}
@@ -556,28 +590,27 @@ export default function UnifiedCheckin() {
   </div>
 </CardHeader>
             <CardContent className="space-y-3">
-              <Slider value={ratings.spiritual} onChange={(v) => setRating("spiritual", v)} className={metaFor(ratings.spiritual).accent} />
+              <EnhancedSlider
+                value={ratings.spiritual}
+                onChange={(v) => setRating("spiritual", v)}
+                color={metaFor(ratings.spiritual).color}
+              />
               {(expanded.spiritual || ratings.spiritual != null) && (
-                <div className="space-y-2 transition-all">
-                  <div className="flex items-center justify-between">
+                <div className="space-y-3 transition-all">
+                  <EmojiSelector
+                    selectedEmojis={emojis.spiritual}
+                    onEmojiAdd={(emoji) => handleEmojiAdd('spiritual', emoji)}
+                    onEmojiRemove={(emoji) => handleEmojiRemove('spiritual', emoji)}
+                    maxEmojis={3}
+                  />
+                  <div>
                     <Label htmlFor="spiritual_note">Notes (optional)</Label>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setShowEmojiPicker(showEmojiPicker === 'spiritual' ? null : 'spiritual')}
-                      className="h-8 w-8 p-0"
-                    >
-                      <Smile className="h-4 w-4" />
-                    </Button>
-                  </div>
-                  <div className="relative">
-                    <Textarea id="spiritual_note" value={notes.spiritual} onChange={(e) => setNotes(p => ({...p, spiritual: e.target.value}))} />
-                    {showEmojiPicker === 'spiritual' && (
-                      <div className="absolute top-full left-0 z-50 mt-1">
-                        <EmojiPicker onEmojiClick={(emoji) => addEmoji(emoji, 'spiritual')} />
-                      </div>
-                    )}
+                    <Textarea
+                      id="spiritual_note"
+                      value={notes.spiritual}
+                      onChange={(e) => setNotes(p => ({...p, spiritual: e.target.value}))}
+                      className="mt-1"
+                    />
                   </div>
                 </div>
               )}

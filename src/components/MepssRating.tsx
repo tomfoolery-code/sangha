@@ -1,28 +1,22 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
-import dynamic from 'next/dynamic'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
-import { Button } from '@/components/ui/button'
-import { Smile } from 'lucide-react'
+import { EnhancedSlider } from '@/components/ui/enhanced-slider'
+import { EmojiSelector } from '@/components/ui/emoji-selector'
 import { cn } from '@/lib/utils'
-
-// Dynamically import emoji picker to avoid SSR issues
-const EmojiPicker = dynamic(() => import('emoji-picker-react'), {
-  ssr: false,
-  loading: () => <div className="p-4 text-center">Loading emojis...</div>
-})
 
 interface MepssRatingProps {
   dimension: string
   value: number
   note: string
-  onChange: (value: number, note: string) => void
+  onChange: (value: number, note: string, emojis?: string[]) => void
   icon?: React.ReactNode
   color?: string
   description?: string
+  selectedEmojis?: string[]
 }
 
 export function MepssRating({
@@ -32,28 +26,28 @@ export function MepssRating({
   onChange,
   icon,
   color = 'blue',
-  description
+  description,
+  selectedEmojis = []
 }: MepssRatingProps) {
   const [hoveredValue, setHoveredValue] = useState<number | null>(null)
-  const [showEmojiPicker, setShowEmojiPicker] = useState(false)
-  const emojiPickerRef = useRef<HTMLDivElement>(null)
+  const [emojis, setEmojis] = useState<string[]>(selectedEmojis)
 
-  // Close emoji picker when clicking outside
+  // Update emojis when selectedEmojis prop changes
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (emojiPickerRef.current && !emojiPickerRef.current.contains(event.target as Node)) {
-        setShowEmojiPicker(false)
-      }
-    }
+    setEmojis(selectedEmojis)
+  }, [selectedEmojis])
 
-    if (showEmojiPicker) {
-      document.addEventListener('mousedown', handleClickOutside)
-    }
+  const handleEmojiAdd = (emoji: string) => {
+    const newEmojis = [...emojis, emoji]
+    setEmojis(newEmojis)
+    onChange(value, note, newEmojis)
+  }
 
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside)
-    }
-  }, [showEmojiPicker])
+  const handleEmojiRemove = (emoji: string) => {
+    const newEmojis = emojis.filter(e => e !== emoji)
+    setEmojis(newEmojis)
+    onChange(value, note, newEmojis)
+  }
 
   const getRatingLabel = (rating: number) => {
     if (rating <= 2) return 'Very Poor'
@@ -97,82 +91,43 @@ export function MepssRating({
             </div>
           </div>
           
-          {/* Custom Rating Buttons */}
-          <div className="grid grid-cols-10 gap-1">
-            {Array.from({ length: 10 }, (_, i) => i + 1).map((rating) => (
-              <button
-                key={rating}
-                type="button"
-                className={cn(
-                  "h-10 rounded-md text-sm font-medium transition-all",
-                  "hover:scale-105 focus:outline-none focus:ring-2 focus:ring-blue-500",
-                  value === rating
-                    ? "bg-blue-500 text-white shadow-md"
-                    : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-                )}
-                onClick={() => onChange(rating, note)}
-                onMouseEnter={() => setHoveredValue(rating)}
-                onMouseLeave={() => setHoveredValue(null)}
-              >
-                {rating}
-              </button>
-            ))}
-          </div>
-          
-          {/* Visual Progress Bar */}
-          <div className="w-full bg-gray-200 rounded-full h-2">
-            <div 
-              className={cn(
-                "h-2 rounded-full transition-all duration-300",
-                displayValue <= 2 ? "bg-red-500" :
-                displayValue <= 4 ? "bg-orange-500" :
-                displayValue <= 6 ? "bg-yellow-500" :
-                displayValue <= 8 ? "bg-blue-500" : "bg-green-500"
-              )}
-              style={{ width: `${(displayValue / 10) * 100}%` }}
-            />
-          </div>
+          {/* Enhanced Slider */}
+          <EnhancedSlider
+            value={value}
+            onChange={(newValue) => onChange(newValue, note, emojis)}
+            min={1}
+            max={10}
+            color={
+              displayValue <= 2 ? "red" :
+              displayValue <= 4 ? "orange" :
+              displayValue <= 6 ? "blue" :
+              displayValue <= 8 ? "blue" : "green"
+            }
+            className="px-2"
+          />
+        </div>
+
+        {/* Emoji Selection */}
+        <div className="space-y-2">
+          <Label className="text-sm font-medium">Express with emojis (optional)</Label>
+          <EmojiSelector
+            selectedEmojis={emojis}
+            onEmojiAdd={handleEmojiAdd}
+            onEmojiRemove={handleEmojiRemove}
+            maxEmojis={3}
+          />
         </div>
 
         {/* Optional Note */}
         <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <Label htmlFor={`${dimension.toLowerCase()}-note`} className="text-sm font-medium">
-              Add a note (optional)
-            </Label>
-            <div className="relative" ref={emojiPickerRef}>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setShowEmojiPicker(!showEmojiPicker)}
-                className="h-8 w-8 p-0"
-              >
-                <Smile className="h-4 w-4" />
-              </Button>
-              {showEmojiPicker && (
-                <div className="absolute right-0 top-10 z-50 bg-white border border-gray-200 rounded-lg shadow-lg">
-                  <EmojiPicker
-                    onEmojiClick={(emojiData) => {
-                      try {
-                        onChange(value, note + emojiData.emoji)
-                        setShowEmojiPicker(false)
-                      } catch (error) {
-                        console.error('Error adding emoji:', error)
-                      }
-                    }}
-                    width={300}
-                    height={400}
-                  />
-                </div>
-              )}
-            </div>
-          </div>
+          <Label htmlFor={`${dimension.toLowerCase()}-note`} className="text-sm font-medium">
+            Add a note (optional)
+          </Label>
           <Textarea
             id={`${dimension.toLowerCase()}-note`}
-            placeholder={`Add more details about your ${dimension.toLowerCase()} state... 😊`}
+            placeholder={`Add more details about your ${dimension.toLowerCase()} state...`}
             value={note}
-            onChange={(e) => onChange(value, e.target.value)}
+            onChange={(e) => onChange(value, e.target.value, emojis)}
             className="min-h-[80px] resize-none"
           />
           <div className="text-xs text-gray-500 text-right">

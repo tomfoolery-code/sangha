@@ -18,14 +18,19 @@ export type Database = {
           type: 'am' | 'pm'
           mental_rating: number
           mental_note: string | null
+          mental_emojis: string[] | null
           emotional_rating: number
           emotional_note: string | null
+          emotional_emojis: string[] | null
           physical_rating: number
           physical_note: string | null
+          physical_emojis: string[] | null
           social_rating: number
           social_note: string | null
+          social_emojis: string[] | null
           spiritual_rating: number
           spiritual_note: string | null
+          spiritual_emojis: string[] | null
           journal_entry: string
           is_private: boolean
           reaction_count: number
@@ -41,14 +46,19 @@ export type Database = {
           check_in_type: 'am' | 'pm'
           mental_rating: number
           mental_note?: string | null
+          mental_emojis?: string[] | null
           emotional_rating: number
           emotional_note?: string | null
+          emotional_emojis?: string[] | null
           physical_rating: number
           physical_note?: string | null
+          physical_emojis?: string[] | null
           social_rating: number
           social_note?: string | null
+          social_emojis?: string[] | null
           spiritual_rating: number
           spiritual_note?: string | null
+          spiritual_emojis?: string[] | null
           journal_entry: string
           is_private?: boolean
           reaction_count?: number
@@ -90,14 +100,19 @@ export type Database = {
           gratitude_or_lesson: string | null
           mental_rating: number | null
           mental_note: string | null
+          mental_emojis: string[] | null
           emotional_rating: number | null
           emotional_note: string | null
+          emotional_emojis: string[] | null
           physical_rating: number | null
           physical_note: string | null
+          physical_emojis: string[] | null
           social_rating: number | null
           social_note: string | null
+          social_emojis: string[] | null
           spiritual_rating: number | null
           spiritual_note: string | null
+          spiritual_emojis: string[] | null
           journal_entry: string | null
           shared_with_group: boolean | null
           created_at: string | null
@@ -114,14 +129,19 @@ export type Database = {
           gratitude_or_lesson?: string | null
           mental_rating?: number | null
           mental_note?: string | null
+          mental_emojis?: string[] | null
           emotional_rating?: number | null
           emotional_note?: string | null
+          emotional_emojis?: string[] | null
           physical_rating?: number | null
           physical_note?: string | null
+          physical_emojis?: string[] | null
           social_rating?: number | null
           social_note?: string | null
+          social_emojis?: string[] | null
           spiritual_rating?: number | null
           spiritual_note?: string | null
+          spiritual_emojis?: string[] | null
           journal_entry?: string | null
           shared_with_group?: boolean | null
           created_at?: string | null
