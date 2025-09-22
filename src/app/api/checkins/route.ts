@@ -27,19 +27,16 @@ async function handleGET(request: NextRequest) {
 
     // Filter by date if provided
     if (date) {
-      const startOfDay = new Date(date + 'T00:00:00.000Z').toISOString()
-      const endOfDay = new Date(date + 'T23:59:59.999Z').toISOString()
-      query = query.gte('created_at', startOfDay).lt('created_at', endOfDay)
+      query = query.eq('checkin_date', date)
     }
 
-    // Filter by type if provided (filter in-memory to be resilient to column name differences)
-    // We'll apply the type filter after fetching, using a fallback across possible column names.
+    // Filter by type if provided
 
 
     const { data: checkins, error } = await query
 
-  // Apply type filter in-memory, supporting multiple possible column names
-  const filtered = type ? (checkins || []).filter((c: any) => (c.check_in_type ?? c.checkin_type ?? c.type) === type) : checkins
+  // Apply type filter in-memory using the correct column name
+  const filtered = type ? (checkins || []).filter((c: any) => c.type === type) : checkins
 
     if (error) {
       console.error('Check-ins fetch error:', error)
@@ -109,17 +106,14 @@ async function handlePOST(request: NextRequest) {
 
     // Check for existing check-in today
     const today = new Date().toISOString().split('T')[0]
-    const startOfDay = new Date(today + 'T00:00:00.000Z').toISOString()
-    const endOfDay = new Date(today + 'T23:59:59.999Z').toISOString()
 
     const { data: todaysCheckins, error: todaysCheckinsError } = await supabase
       .from('checkins')
       .select('*')
       .eq('user_id', user.id)
-      .gte('created_at', startOfDay)
-      .lt('created_at', endOfDay)
+      .eq('checkin_date', today)
 
-  const existingCheckin = (todaysCheckins || []).find((c: any) => (c.check_in_type ?? c.checkin_type ?? c.type) === body.check_in_type)
+  const existingCheckin = (todaysCheckins || []).find((c: any) => c.type === body.check_in_type)
 
     // Prepare check-in data
     const checkinData = {
@@ -145,6 +139,7 @@ async function handlePOST(request: NextRequest) {
       // gratitude: sanitizeString(body.gratitude, 1000) || null, // Temporarily disabled due to schema cache
       // learning: sanitizeString(body.learning, 1000) || null,   // Temporarily disabled due to schema cache
       is_private: Boolean(body.is_private),
+      checkin_date: today, // Set the checkin_date field
       updated_at: new Date().toISOString()
     }
 

@@ -17,18 +17,13 @@ export async function GET(request: NextRequest) {
 
     const supabase = await getServerSupabase()
 
-    // Get date range for the specified day
-    const startOfDay = new Date(date + 'T00:00:00.000Z').toISOString()
-    const endOfDay = new Date(date + 'T23:59:59.999Z').toISOString()
-
-    // Fetch check-ins and drafts in parallel (select all to avoid column-name mismatches)
+    // Fetch check-ins and drafts in parallel using the correct date fields
     const [checkinsResult, draftsResult] = await Promise.all([
       supabase
         .from('checkins')
         .select('*')
         .eq('user_id', user.id)
-        .gte('created_at', startOfDay)
-        .lt('created_at', endOfDay),
+        .eq('checkin_date', date),
 
       supabase
         .from('check_in_drafts')
@@ -41,11 +36,11 @@ export async function GET(request: NextRequest) {
     const drafts = draftsResult.data || []
 
     // Process status for AM and PM
-    const getType = (r: any) => r?.check_in_type ?? r?.checkin_type ?? r?.type ?? null
-    const amCheckin = checkins.find(c => getType(c) === 'am')
-    const pmCheckin = checkins.find(c => getType(c) === 'pm')
-    const amDraft = drafts.find(d => getType(d) === 'am')
-    const pmDraft = drafts.find(d => getType(d) === 'pm')
+    // checkins table uses 'type' column, check_in_drafts table uses 'check_in_type' column
+    const amCheckin = checkins.find(c => c.type === 'am')
+    const pmCheckin = checkins.find(c => c.type === 'pm')
+    const amDraft = drafts.find(d => d.check_in_type === 'am')
+    const pmDraft = drafts.find(d => d.check_in_type === 'pm')
 
     const status = {
       date,

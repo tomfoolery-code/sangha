@@ -42,16 +42,13 @@ export async function GET(request: NextRequest) {
       
       // Today's check-ins
       (() => {
-        const today = new Date()
-        const startOfDay = new Date(today.getFullYear(), today.getMonth(), today.getDate()).toISOString()
-        const endOfDay = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1).toISOString()
-        
+        const today = new Date().toISOString().split('T')[0]
+
         return supabase
           .from('checkins')
           .select('*')
           .eq('user_id', user.id)
-          .gte('created_at', startOfDay)
-          .lt('created_at', endOfDay)
+          .eq('checkin_date', today)
       })(),
       
       // Today's drafts
@@ -78,11 +75,11 @@ export async function GET(request: NextRequest) {
     const loginStreak = streaks.find(s => s.type === 'login')
 
     // Process check-in status
-    const getType = (r: any) => r?.check_in_type ?? r?.checkin_type ?? r?.type ?? null
-    const amCompleted = checkins.find(c => getType(c) === 'am')
-    const pmCompleted = checkins.find(c => getType(c) === 'pm')
-    const amDraft = drafts.find(d => getType(d) === 'am')
-    const pmDraft = drafts.find(d => getType(d) === 'pm')
+    // checkins table uses 'type' column, check_in_drafts table uses 'check_in_type' column
+    const amCompleted = checkins.find(c => c.type === 'am')
+    const pmCompleted = checkins.find(c => c.type === 'pm')
+    const amDraft = drafts.find(d => d.check_in_type === 'am')
+    const pmDraft = drafts.find(d => d.check_in_type === 'pm')
 
     const dashboardData = {
       profile,

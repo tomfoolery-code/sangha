@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/contexts/AuthContext'
 import { useCheckins } from '@/hooks/useCheckins'
+import { apiClient } from '@/lib/api-client'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -81,33 +82,17 @@ export default function PMCheckinPage() {
       try {
         const today = new Date().toISOString().split('T')[0]
 
-        // Check if already completed
-        const startOfDay = new Date(today + 'T00:00:00.000Z').toISOString()
-        const endOfDay = new Date(today + 'T23:59:59.999Z').toISOString()
-
-        const { data: todaysCheckins } = await supabase
-          .from('checkins')
-          .select('*')
-          .eq('user_id', user.id)
-          .gte('created_at', startOfDay)
-          .lt('created_at', endOfDay)
-
-        const existingCheckin = (todaysCheckins || []).find((c: any) => (c.check_in_type ?? c.checkin_type ?? c.type) === 'pm')
-
-        if (existingCheckin) {
+        // Check if already completed using the API
+        const statusResponse = await apiClient.getCheckinStatus(today)
+        if (statusResponse.success && statusResponse.data?.pm?.completed) {
           toast.info('You have already completed your evening check-in for today! 🌙')
           router.push('/dashboard')
           return
         }
 
-        // Check for existing draft
-        const { data: existingDrafts } = await supabase
-          .from('check_in_drafts')
-          .select('*')
-          .eq('user_id', user.id)
-          .eq('draft_date', today)
-
-        const existingDraft = (existingDrafts || []).find((d: any) => (d.check_in_type ?? d.checkin_type ?? d.type) === 'pm')
+        // Check for existing draft using the API
+        const draftsResponse = await apiClient.getDrafts({ date: today, type: 'pm' })
+        const existingDraft = draftsResponse.success ? draftsResponse.data?.[0] : null
 
         if (existingDraft) {
           // Load draft data
@@ -178,9 +163,7 @@ export default function PMCheckinPage() {
     try {
       setAutoSaving(true)
 
-      const today = new Date().toISOString().split('T')[0]
       const draftData = {
-        user_id: user.id,
         check_in_type: 'pm',
         current_step: currentStep,
         mental_rating: checkinData.mental_rating,
@@ -194,27 +177,13 @@ export default function PMCheckinPage() {
         spiritual_rating: checkinData.spiritual_rating,
         spiritual_note: checkinData.spiritual_note,
         journal_entry: checkinData.journal_entry,
-        shared_with_group: !checkinData.is_private,
-        draft_date: today
+        shared_with_group: !checkinData.is_private
       }
 
-      if (existingDraftId) {
-        // Update existing draft
-        await supabase
-          .from('check_in_drafts')
-          .update(draftData)
-          .eq('id', existingDraftId)
-      } else {
-        // Create new draft
-        const { data: newDraft } = await supabase
-          .from('check_in_drafts')
-          .insert(draftData)
-          .select('id')
-          .single()
-
-        if (newDraft) {
-          setExistingDraftId(newDraft.id)
-        }
+      // Use the API to save the draft
+      const result = await saveDraft(draftData)
+      if (result && !existingDraftId) {
+        setExistingDraftId(result.id)
       }
     } catch (error) {
       console.error('Auto-save failed:', error)

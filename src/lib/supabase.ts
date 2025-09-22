@@ -10,12 +10,12 @@ export const supabase = createBrowserClient(supabaseUrl, supabaseAnonKey)
 export type Database = {
   public: {
     Tables: {
-      check_ins: {
+      checkins: {
         Row: {
           id: string
           user_id: string
           group_id: string | null
-          check_in_type: 'am' | 'pm'
+          type: 'am' | 'pm'
           mental_rating: number
           mental_note: string | null
           emotional_rating: number
@@ -30,7 +30,7 @@ export type Database = {
           is_private: boolean
           reaction_count: number
           comment_count: number
-          status: string | null
+          checkin_date: string | null
           created_at: string
           updated_at: string
         }
